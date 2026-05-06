@@ -1,0 +1,174 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabaseClient";
+
+export type CustomerListItem = {
+  id: string;
+  name: string;
+  phone: string;
+  address: string | null;
+  customs_number: string | null;
+  memo: string | null;
+  order_count: number;
+  tags: string[] | null;
+  created_at: string;
+};
+
+type CustomerFiltersProps = {
+  initialCustomers: CustomerListItem[];
+  initialError?: string;
+  tagOptions: string[];
+};
+
+export default function CustomerFilters({
+  initialCustomers,
+  initialError,
+  tagOptions,
+}: CustomerFiltersProps) {
+  const [customers, setCustomers] = useState(initialCustomers);
+  const [search, setSearch] = useState("");
+  const [tag, setTag] = useState("");
+  const [error, setError] = useState(initialError ?? "");
+
+  useEffect(() => {
+    const timer = window.setTimeout(async () => {
+      let query = supabase
+        .from("customers")
+        .select(
+          "id, name, phone, address, customs_number, memo, order_count, tags, created_at",
+        )
+        .order("created_at", { ascending: false });
+
+      if (search.trim()) {
+        const term = search.trim();
+
+        query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%`);
+      }
+
+      if (tag) {
+        query = query.contains("tags", [tag]);
+      }
+
+      const { data, error: queryError } = await query;
+
+      if (queryError) {
+        setError(queryError.message);
+        return;
+      }
+
+      setCustomers((data ?? []) as CustomerListItem[]);
+      setError("");
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [search, tag]);
+
+  const filteredCustomers = useMemo(
+    () =>
+      customers.filter((customer) => {
+        const text = `${customer.name} ${customer.phone}`.toLowerCase();
+        const matchesSearch = text.includes(search.trim().toLowerCase());
+        const matchesTag = tag ? (customer.tags ?? []).includes(tag) : true;
+
+        return matchesSearch && matchesTag;
+      }),
+    [customers, search, tag],
+  );
+
+  function resetFilters() {
+    setSearch("");
+    setTag("");
+  }
+
+  return (
+    <section className="grid gap-4 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+      <h2 className="text-xl font-semibold">고객 목록</h2>
+      <div className="grid gap-3 md:grid-cols-[1fr_220px_auto]">
+        <input
+          className="h-12 min-h-[48px] w-full rounded-md border border-zinc-300 px-3 outline-none focus:border-zinc-500"
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="이름, 연락처 검색"
+          value={search}
+        />
+        <select
+          className="h-12 min-h-[48px] w-full rounded-md border border-zinc-300 px-3 outline-none focus:border-zinc-500"
+          onChange={(event) => setTag(event.target.value)}
+          value={tag}
+        >
+          <option value="">전체 태그</option>
+          {tagOptions.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+        <button
+          className="h-12 min-h-[48px] w-full rounded-md border border-zinc-300 px-4 font-medium hover:bg-zinc-100 md:w-auto"
+          onClick={resetFilters}
+          type="button"
+        >
+          초기화
+        </button>
+      </div>
+
+      {error ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+          목록 조회 에러: {error}
+        </p>
+      ) : filteredCustomers.length === 0 ? (
+        <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-zinc-600">
+          조건에 맞는 고객이 없습니다.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3">
+          {filteredCustomers.map((customer) => (
+            <li
+              className="rounded-lg border border-zinc-200 bg-zinc-50 p-4"
+              key={customer.id}
+            >
+              <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                <div>
+                  <h3 className="font-semibold">{customer.name}</h3>
+                  <p className="mt-1 text-sm text-zinc-600">{customer.phone}</p>
+                  <p className="mt-1 text-sm text-zinc-600">
+                    {customer.address || "주소 없음"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(customer.tags ?? []).map((item) => (
+                      <span
+                        className="rounded-full bg-white px-2 py-1 text-xs text-zinc-600"
+                        key={item}
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  <span className="text-sm text-zinc-500">
+                    주문 {customer.order_count.toLocaleString()}회
+                  </span>
+                  <Link
+                    className="flex h-12 min-h-[48px] items-center rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-white"
+                    href={`/customers?editId=${customer.id}`}
+                  >
+                    편집
+                  </Link>
+                  <Link
+                    className="flex h-12 min-h-[48px] items-center rounded-md bg-zinc-950 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+                    href={`/orders?customerId=${customer.id}`}
+                  >
+                    주문
+                  </Link>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
