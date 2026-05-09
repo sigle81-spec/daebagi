@@ -95,6 +95,7 @@ export default async function CustomersPage({
   const editingCustomer =
     customers.find((customer) => customer.id === params.editId) ?? null;
   const tagOptions = getTagOptions(customers);
+  const taggedCustomers = customers.filter((customer) => (customer.tags ?? []).length > 0);
 
   return (
     <main className="px-4 py-6 sm:px-6 sm:py-8">
@@ -105,7 +106,35 @@ export default async function CustomersPage({
           <p className="mt-2 text-zinc-600">
             자주 주문하는 고객 정보를 저장하고 바로 주문으로 연결합니다.
           </p>
+          <p className="mt-2 text-sm text-zinc-500">
+            고객명과 연락처를 저장해 두면 주문 화면으로 넘길 때 바로 이어집니다.
+          </p>
         </div>
+
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">전체 고객</p>
+            <p className="mt-2 text-2xl font-semibold">
+              {customers.length.toLocaleString()}명
+            </p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">태그 보유</p>
+            <p className="mt-2 text-2xl font-semibold">
+              {taggedCustomers.length.toLocaleString()}명
+            </p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">편집 대상</p>
+            <p className="mt-2 text-2xl font-semibold">
+              {editingCustomer ? "1명" : "0명"}
+            </p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">주문 연결</p>
+            <p className="mt-2 text-2xl font-semibold">즉시 이동</p>
+          </article>
+        </section>
 
         <form
           action={saveCustomer}

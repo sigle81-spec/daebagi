@@ -84,6 +84,21 @@ function getStatusDistribution(orders: OrderForStats[]) {
   );
 }
 
+function getStatusCounts(orders: OrderForStats[]) {
+  const counts = new Map<string, number>();
+
+  for (const order of orders) {
+    const label = orderStatusLabels[order.status] ?? order.status;
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+
+  return Object.entries(orderStatusLabels).map(([status, label]) => ({
+    label,
+    value: counts.get(label) ?? 0,
+    status,
+  }));
+}
+
 function EmptyState() {
   return (
     <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
@@ -222,6 +237,16 @@ export default async function StatsPage() {
     0,
     10,
   );
+  const totalOrders = orders.length;
+  const totalRevenue = orders.reduce(
+    (sum, order) => sum + Number(order.sale_price_krw ?? 0),
+    0,
+  );
+  const completedOrders = orders.filter((order) => order.status === "completed").length;
+  const activeCustomers = new Set(orders.map((order) => order.customer_name)).size;
+  const topSeller = bestSellers[0];
+  const topCustomer = topCustomers[0];
+  const statusCounts = getStatusCounts(orders);
   const csvRows = [
     ...bestSellers.map((item) => ({
       category: "베스트셀러",
@@ -265,6 +290,88 @@ export default async function StatsPage() {
             {error.message || "Supabase 연결 정보를 확인해 주세요."}
           </p>
         ) : null}
+
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">총주문</p>
+            <p className="mt-2 text-2xl font-semibold">{totalOrders.toLocaleString()}건</p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">총매출</p>
+            <p className="mt-2 text-2xl font-semibold">{formatKrw(totalRevenue)}</p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">완료 주문</p>
+            <p className="mt-2 text-2xl font-semibold">{completedOrders.toLocaleString()}건</p>
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">활성 고객</p>
+            <p className="mt-2 text-2xl font-semibold">{activeCustomers.toLocaleString()}명</p>
+          </article>
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">최다 판매 상품</p>
+            <p className="mt-2 text-2xl font-semibold">
+              {topSeller ? topSeller.label : "데이터 없음"}
+            </p>
+            {topSeller ? (
+              <p className="mt-1 text-sm text-zinc-500">
+                {topSeller.value.toLocaleString()}건 판매
+              </p>
+            ) : null}
+          </article>
+          <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-zinc-500">최다 주문 고객</p>
+            <p className="mt-2 text-2xl font-semibold">
+              {topCustomer ? topCustomer.label : "데이터 없음"}
+            </p>
+            {topCustomer ? (
+              <p className="mt-1 text-sm text-zinc-500">
+                {topCustomer.value.toLocaleString()}건 주문
+              </p>
+            ) : null}
+          </article>
+        </section>
+
+        <section className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold">핵심 상태</h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                주문 흐름에서 자주 보는 상태를 건수 기준으로 확인합니다.
+              </p>
+            </div>
+            <p className="text-sm text-zinc-500">
+              {totalOrders.toLocaleString()}건 기준
+            </p>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {statusCounts.map((item) => (
+              <div
+                className="rounded-lg border border-zinc-200 bg-zinc-50 p-4"
+                key={item.status}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium">{item.label}</p>
+                  <p className="text-lg font-semibold">{item.value.toLocaleString()}건</p>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-full rounded-full bg-emerald-500"
+                    style={{
+                      width: `${Math.max(
+                        totalOrders > 0 ? (item.value / totalOrders) * 100 : 0,
+                        item.value > 0 ? 4 : 0,
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="grid gap-4 lg:grid-cols-2">
           <article className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm">

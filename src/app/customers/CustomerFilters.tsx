@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import { buildTextEditorHref } from "../products/workspaceLinks";
 
 export type CustomerListItem = {
   id: string;
@@ -32,6 +33,10 @@ export default function CustomerFilters({
   const [tag, setTag] = useState("");
   const [error, setError] = useState(initialError ?? "");
 
+  function normalizeSearchTerm(value: string) {
+    return value.trim().replaceAll(",", " ").replaceAll("(", " ").replaceAll(")", " ");
+  }
+
   useEffect(() => {
     const timer = window.setTimeout(async () => {
       let query = supabase
@@ -41,8 +46,9 @@ export default function CustomerFilters({
         )
         .order("created_at", { ascending: false });
 
-      if (search.trim()) {
-        const term = search.trim();
+      const term = normalizeSearchTerm(search);
+
+      if (term) {
 
         query = query.or(`name.ilike.%${term}%,phone.ilike.%${term}%`);
       }
@@ -65,18 +71,6 @@ export default function CustomerFilters({
     return () => window.clearTimeout(timer);
   }, [search, tag]);
 
-  const filteredCustomers = useMemo(
-    () =>
-      customers.filter((customer) => {
-        const text = `${customer.name} ${customer.phone}`.toLowerCase();
-        const matchesSearch = text.includes(search.trim().toLowerCase());
-        const matchesTag = tag ? (customer.tags ?? []).includes(tag) : true;
-
-        return matchesSearch && matchesTag;
-      }),
-    [customers, search, tag],
-  );
-
   function resetFilters() {
     setSearch("");
     setTag("");
@@ -85,6 +79,32 @@ export default function CustomerFilters({
   return (
     <section className="grid gap-4 rounded-lg border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
       <h2 className="text-xl font-semibold">고객 목록</h2>
+      <p className="text-sm text-zinc-500">
+        이름과 연락처를 검색하고, 태그로 빠르게 좁힙니다. 주문 버튼을 누르면 주문
+        등록 화면으로 이어집니다.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-sm text-zinc-500">현재 결과</p>
+          <p className="mt-2 text-2xl font-semibold">{customers.length.toLocaleString()}명</p>
+        </article>
+        <article className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-sm text-zinc-500">검색어</p>
+          <p className="mt-2 text-2xl font-semibold">
+            {normalizeSearchTerm(search) ? normalizeSearchTerm(search) : "전체"}
+          </p>
+        </article>
+        <article className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-sm text-zinc-500">태그</p>
+          <p className="mt-2 text-2xl font-semibold">
+            {tag || "전체"}
+          </p>
+        </article>
+        <article className="rounded-lg border border-zinc-200 bg-zinc-50 p-4">
+          <p className="text-sm text-zinc-500">연결</p>
+          <p className="mt-2 text-2xl font-semibold">주문 화면</p>
+        </article>
+      </div>
       <div className="grid gap-3 md:grid-cols-[1fr_220px_auto]">
         <input
           className="h-12 min-h-[48px] w-full rounded-md border border-zinc-300 px-3 outline-none focus:border-zinc-500"
@@ -117,13 +137,13 @@ export default function CustomerFilters({
         <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
           목록 조회 에러: {error}
         </p>
-      ) : filteredCustomers.length === 0 ? (
+      ) : customers.length === 0 ? (
         <p className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-zinc-600">
           조건에 맞는 고객이 없습니다.
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3">
-          {filteredCustomers.map((customer) => (
+          {customers.map((customer) => (
             <li
               className="rounded-lg border border-zinc-200 bg-zinc-50 p-4"
               key={customer.id}
@@ -147,19 +167,50 @@ export default function CustomerFilters({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                  <span className="text-sm text-zinc-500">
-                    주문 {customer.order_count.toLocaleString()}회
-                  </span>
-                  <Link
-                    className="flex h-12 min-h-[48px] items-center rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-white"
-                    href={`/customers?editId=${customer.id}`}
-                  >
-                    편집
+                    <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                      <span className="text-sm text-zinc-500">
+                        주문 {customer.order_count.toLocaleString()}회
+                      </span>
+                      <Link
+                        className="flex h-12 min-h-[48px] items-center rounded-md border border-emerald-300 px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                        href={buildTextEditorHref({
+                          mode: "guide",
+                          text: [
+                            `고객: ${customer.name}`,
+                            `연락처: ${customer.phone}`,
+                            customer.address ? `주소: ${customer.address}` : "",
+                            customer.customs_number
+                              ? `통관번호: ${customer.customs_number}`
+                              : "",
+                            customer.memo ? `메모: ${customer.memo}` : "",
+                            (customer.tags ?? []).length > 0
+                              ? `태그: ${(customer.tags ?? []).join(", ")}`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join("\n"),
+                          title: `${customer.name} 고객 메모 편집`,
+                        })}
+                      >
+                        메모 편집
+                      </Link>
+                      <Link
+                        className="flex h-12 min-h-[48px] items-center rounded-md border border-zinc-300 px-3 text-sm font-medium hover:bg-white"
+                        href={`/customers?editId=${customer.id}`}
+                      >
+                        편집
                   </Link>
                   <Link
                     className="flex h-12 min-h-[48px] items-center rounded-md bg-zinc-950 px-3 text-sm font-medium text-white hover:bg-zinc-800"
-                    href={`/orders?customerId=${customer.id}`}
+                    href={`/orders?customerName=${encodeURIComponent(
+                      customer.name,
+                    )}&customerPhone=${encodeURIComponent(
+                      customer.phone,
+                    )}&customerAddress=${encodeURIComponent(
+                      customer.address ?? "",
+                    )}&customerCustomsNumber=${encodeURIComponent(
+                      customer.customs_number ?? "",
+                    )}&customerMemo=${encodeURIComponent(customer.memo ?? "")}`}
                   >
                     주문
                   </Link>

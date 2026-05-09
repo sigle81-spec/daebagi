@@ -145,6 +145,7 @@ export default async function SettlementPage() {
     { label: "수수료", value: formatKrw(currentSummary.fee) },
     { label: "배송비", value: formatKrw(currentSummary.shipping) },
     { label: "원가", value: formatKrw(currentSummary.sourceCost) },
+    { label: "순수익", tone: "emerald" as const, value: formatKrw(currentSummary.netProfit) },
   ];
 
   return (
@@ -178,7 +179,7 @@ export default async function SettlementPage() {
           </p>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {cards.map((card) => (
             <article
               className="rounded-lg border border-zinc-200 bg-white p-5 shadow-sm"
